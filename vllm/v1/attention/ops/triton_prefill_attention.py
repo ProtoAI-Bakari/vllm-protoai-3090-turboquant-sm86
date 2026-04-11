@@ -189,11 +189,12 @@ def get_block_size(
         and head_dim > 128
         and device is not None
         and device.type == "cuda"
-        and torch.cuda.get_device_capability(device) == (12, 1)
     ):
-        # GB10 only exposes 101376 bytes of opt-in shared memory per block.
-        # BLOCK=128 with D=256 overflows that budget for this kernel shape.
-        return 64
+        cap = torch.cuda.get_device_capability(device)
+        # SM 8.6 (RTX 3090) and GB10 (SM 12.1) have 101376 bytes shared memory.
+        # BLOCK=128 with D=256 overflows. Use BLOCK=64 for these architectures.
+        if cap in ((8, 6), (12, 1)) or cap < (8, 9):
+            return 64
     elif current_platform.is_cuda_alike() and current_platform.has_device_capability(
         80
     ):
